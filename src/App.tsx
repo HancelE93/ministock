@@ -2,6 +2,7 @@
 import ProductForm from "./components/ProductForm";
 import ProductList from "./components/ProductList";
 import ConsultarProductos from "./components/ConsultarProductos";
+import ProductPagination from "./components/ProductPagination";
 import "./App.css";
 
 function App() {
@@ -21,6 +22,8 @@ function App() {
         <ProductList />
 
         <ConsultarProductos />
+
+        <ProductPagination />
       </section>
     </main>
   );

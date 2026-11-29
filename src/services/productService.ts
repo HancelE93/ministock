@@ -11,6 +11,10 @@ import {
   where,
   orderBy,
   onSnapshot,
+  limit,
+  startAfter,
+  type QueryDocumentSnapshot,
+  type DocumentData,
 } from "firebase/firestore";
 
 import { db } from "../firebase";
@@ -114,6 +118,40 @@ export const escucharProductos = (
     }
   );
 
-  // DEVOLVER FUNCIÓN PARA CANCELAR LA SUSCRIPCIÓN
   return cancelarSuscripcion;
+};
+
+// ACTIVIDAD 5: CONSULTAR PRODUCTOS PAGINADOS
+export const consultarProductosPaginados = async (
+  ultimoDocumento?: QueryDocumentSnapshot<DocumentData>
+) => {
+  const consulta = ultimoDocumento
+    ? query(
+        productosRef,
+        orderBy("nombre", "asc"),
+        startAfter(ultimoDocumento),
+        limit(5)
+      )
+    : query(
+        productosRef,
+        orderBy("nombre", "asc"),
+        limit(5)
+      );
+
+  const respuesta = await getDocs(consulta);
+
+  const productos = respuesta.docs.map((documento) => ({
+    ...documento.data(),
+    id: documento.id,
+  })) as Product[];
+
+  const ultimoVisible =
+    respuesta.docs.length > 0
+      ? respuesta.docs[respuesta.docs.length - 1]
+      : undefined;
+
+  return {
+    productos,
+    ultimoVisible,
+  };
 };
