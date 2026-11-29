@@ -7,10 +7,14 @@ import {
   updateDoc,
   deleteDoc,
   doc,
+  query,
+  where,
+  orderBy,
 } from "firebase/firestore";
 
 import { db } from "../firebase";
 
+// Modelo de productos
 export interface Product {
   id?: string;
   nombre: string;
@@ -23,6 +27,7 @@ export interface Product {
   };
 }
 
+// Colección de Firestore
 const productosRef = collection(db, "productos");
 
 // Registrar producto
@@ -43,7 +48,7 @@ export const consultarProductos = async (): Promise<Product[]> => {
   })) as Product[];
 };
 
-// Editar producto existente
+// Editar producto
 export const editarProducto = async (
   id: string,
   producto: Product
@@ -64,4 +69,21 @@ export const eliminarProducto = async (id: string) => {
   const referencia = doc(db, "productos", id);
 
   return await deleteDoc(referencia);
+};
+
+// Consultar productos de Tecnología con stock disponible
+export const consultarProductosTecnologia = async (): Promise<Product[]> => {
+  const consulta = query(
+    productosRef,
+    where("categoria", "==", "Tecnología"),
+    where("stock", ">", 0),
+    orderBy("stock", "asc")
+  );
+
+  const respuesta = await getDocs(consulta);
+
+  return respuesta.docs.map((documento) => ({
+    id: documento.id,
+    ...documento.data(),
+  })) as Product[];
 };

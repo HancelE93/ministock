@@ -1,6 +1,7 @@
 
 import ProductForm from "./components/ProductForm";
 import ProductList from "./components/ProductList";
+import ConsultarProductos from "./components/ConsultarProductos";
 import "./App.css";
 
 function App() {
@@ -16,7 +17,10 @@ function App() {
 
       <section className="dashboard">
         <ProductForm />
+
         <ProductList />
+
+        <ConsultarProductos />
       </section>
     </main>
   );
