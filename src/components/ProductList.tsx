@@ -1,8 +1,7 @@
 
-
 import { useEffect, useState } from "react";
 import {
-  consultarProductos,
+  escucharProductos,
   editarProducto,
   eliminarProducto,
   type Product,
@@ -13,29 +12,34 @@ function ProductList() {
   const [cargando, setCargando] = useState(true);
   const [productoEditar, setProductoEditar] = useState<Product | null>(null);
 
-  const cargarProductos = async () => {
-    try {
-      const resultado = await consultarProductos();
-      setProductos(resultado);
-    } catch (error) {
-      console.error("Error al consultar productos:", error);
-    } finally {
-      setCargando(false);
-    }
-  };
-
+  // Escuchar cambios de Firebase en tiempo real
   useEffect(() => {
-    cargarProductos();
+    const cancelarSuscripcion = escucharProductos(
+      (resultado) => {
+        setProductos(resultado);
+        setCargando(false);
+      },
+      (error) => {
+        console.error("Error al escuchar productos:", error);
+        setCargando(false);
+      }
+    );
+
+    // Cancelar la suscripción al desmontar el componente
+    return () => {
+      cancelarSuscripcion();
+    };
   }, []);
 
+  // Guardar cambios del producto
   const guardarCambios = async () => {
     if (!productoEditar?.id) return;
 
     if (
       !productoEditar.nombre.trim() ||
       !productoEditar.categoria.trim() ||
-      !productoEditar.proveedor.nombre.trim() ||
-      !productoEditar.proveedor.ciudad.trim() ||
+      !productoEditar.proveedor?.nombre?.trim() ||
+      !productoEditar.proveedor?.ciudad?.trim() ||
       productoEditar.precio < 0 ||
       productoEditar.stock < 0
     ) {
@@ -45,8 +49,15 @@ function ProductList() {
 
     try {
       await editarProducto(productoEditar.id, productoEditar);
+
+      // Actualizar inmediatamente la tabla local
+      setProductos((prev) =>
+        prev.map((p) =>
+          p.id === productoEditar.id ? { ...productoEditar } : p
+        )
+      );
+
       setProductoEditar(null);
-      await cargarProductos();
       alert("Producto actualizado correctamente");
     } catch (error) {
       console.error("Error al editar:", error);
@@ -54,6 +65,7 @@ function ProductList() {
     }
   };
 
+  // Eliminar producto
   const borrarProducto = async (id: string) => {
     const confirmar = window.confirm(
       "¿Estás seguro de eliminar este producto?"
@@ -63,7 +75,10 @@ function ProductList() {
 
     try {
       await eliminarProducto(id);
-      await cargarProductos();
+
+      // Remover inmediatamente de la tabla local
+      setProductos((prev) => prev.filter((p) => p.id !== id));
+
       alert("Producto eliminado correctamente");
     } catch (error) {
       console.error("Error al eliminar:", error);
@@ -71,7 +86,9 @@ function ProductList() {
     }
   };
 
-  if (cargando) return <p>Cargando productos...</p>;
+  if (cargando) {
+    return <p>Cargando productos...</p>;
+  }
 
   return (
     <section className="product-list">
@@ -99,13 +116,22 @@ function ProductList() {
                 <tr key={producto.id}>
                   <td>{producto.nombre}</td>
                   <td>{producto.categoria}</td>
-                  <td>${producto.precio.toFixed(2)}</td>
+                  <td>${Number(producto.precio || 0).toFixed(2)}</td>
                   <td>{producto.stock}</td>
                   <td>{producto.proveedor?.nombre}</td>
                   <td>{producto.proveedor?.ciudad}</td>
+
                   <td>
                     <button
-                      onClick={() => setProductoEditar({ ...producto })}
+                      onClick={() =>
+                        setProductoEditar({
+                          ...producto,
+                          proveedor: {
+                            nombre: producto.proveedor?.nombre || "",
+                            ciudad: producto.proveedor?.ciudad || "",
+                          },
+                        })
+                      }
                     >
                       Editar
                     </button>
@@ -177,13 +203,13 @@ function ProductList() {
 
           <label>Nombre del proveedor</label>
           <input
-            value={productoEditar.proveedor.nombre}
+            value={productoEditar.proveedor?.nombre || ""}
             onChange={(e) =>
               setProductoEditar({
                 ...productoEditar,
                 proveedor: {
-                  ...productoEditar.proveedor,
                   nombre: e.target.value,
+                  ciudad: productoEditar.proveedor?.ciudad || "",
                 },
               })
             }
@@ -191,12 +217,12 @@ function ProductList() {
 
           <label>Ciudad</label>
           <input
-            value={productoEditar.proveedor.ciudad}
+            value={productoEditar.proveedor?.ciudad || ""}
             onChange={(e) =>
               setProductoEditar({
                 ...productoEditar,
                 proveedor: {
-                  ...productoEditar.proveedor,
+                  nombre: productoEditar.proveedor?.nombre || "",
                   ciudad: e.target.value,
                 },
               })

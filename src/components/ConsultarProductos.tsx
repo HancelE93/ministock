@@ -69,7 +69,7 @@ function ConsultarProductos() {
                     <tr key={producto.id}>
                       <td>{producto.nombre}</td>
                       <td>{producto.categoria}</td>
-                      <td>${producto.precio.toFixed(2)}</td>
+                      <td>${Number(producto.precio || 0).toFixed(2)}</td>
                       <td>{producto.stock}</td>
                       <td>{producto.proveedor?.nombre}</td>
                       <td>{producto.proveedor?.ciudad}</td>
