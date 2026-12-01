@@ -4,7 +4,11 @@ import ProductForm from "./components/ProductForm";
 import ProductList from "./components/ProductList";
 import ConsultarProductos from "./components/ConsultarProductos";
 import ProductPagination from "./components/ProductPagination";
-import { escucharProductos, type Product } from "./services/productService";
+import {
+  IS_DEMO_MODE,
+  escucharProductos,
+  type Product,
+} from "./services/productService";
 import "./App.css";
 
 type Seccion =
@@ -108,7 +112,7 @@ function App() {
 
           <div className="system-status">
             <span className="status-dot"></span>
-            Sistema activo
+            {IS_DEMO_MODE ? "Modo Demo" : "Sistema activo"}
           </div>
         </header>
 

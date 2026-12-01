@@ -1,4 +1,3 @@
-
 import {
   collection,
   addDoc,
@@ -18,6 +17,18 @@ import {
 } from "firebase/firestore";
 
 import { db } from "../firebase";
+import {
+  demoConsultarProductos,
+  demoEditarProducto,
+  demoEliminarProducto,
+  demoFiltrarProductos,
+  demoPaginarProductos,
+  demoRegistrarProducto,
+  demoSuscribir,
+} from "./demoStore";
+
+// MODO DEMO (sin conexión a Firebase, usando localStorage)
+export const IS_DEMO_MODE = import.meta.env.VITE_DEMO_MODE === "true";
 
 // CATEGORÍAS DISPONIBLES
 export const CATEGORIAS = [
@@ -46,6 +57,10 @@ const productosRef = collection(db, "productos");
 
 // ACTIVIDAD 1: REGISTRAR PRODUCTO
 export const registrarProducto = async (producto: Product) => {
+  if (IS_DEMO_MODE) {
+    return demoRegistrarProducto(producto);
+  }
+
   return await addDoc(productosRef, {
     ...producto,
     creadoEn: serverTimestamp(),
@@ -54,6 +69,10 @@ export const registrarProducto = async (producto: Product) => {
 
 // ACTIVIDAD 2: CONSULTAR PRODUCTOS
 export const consultarProductos = async (): Promise<Product[]> => {
+  if (IS_DEMO_MODE) {
+    return demoConsultarProductos();
+  }
+
   const respuesta = await getDocs(productosRef);
 
   return respuesta.docs.map((documento) => ({
@@ -63,10 +82,11 @@ export const consultarProductos = async (): Promise<Product[]> => {
 };
 
 // ACTIVIDAD 2: EDITAR PRODUCTO
-export const editarProducto = async (
-  id: string,
-  producto: Product
-) => {
+export const editarProducto = async (id: string, producto: Product) => {
+  if (IS_DEMO_MODE) {
+    return demoEditarProducto(id, producto);
+  }
+
   const referencia = doc(db, "productos", id);
 
   return await updateDoc(referencia, {
@@ -80,6 +100,10 @@ export const editarProducto = async (
 
 // ACTIVIDAD 2: ELIMINAR PRODUCTO
 export const eliminarProducto = async (id: string) => {
+  if (IS_DEMO_MODE) {
+    return demoEliminarProducto(id);
+  }
+
   const referencia = doc(db, "productos", id);
 
   return await deleteDoc(referencia);
@@ -90,6 +114,10 @@ export const consultarProductosPorFiltro = async (
   categoria = "Tecnología",
   soloConStock = true
 ): Promise<Product[]> => {
+  if (IS_DEMO_MODE) {
+    return demoFiltrarProductos(categoria, soloConStock);
+  }
+
   const restricciones = [];
 
   if (categoria !== "Todas") {
@@ -122,6 +150,12 @@ export const escucharProductosPorFiltro = (
   callback: (productos: Product[]) => void,
   callbackError?: (error: Error) => void
 ) => {
+  if (IS_DEMO_MODE) {
+    return demoSuscribir(() => {
+      callback(demoFiltrarProductos(categoria, soloConStock));
+    });
+  }
+
   const restricciones = [];
 
   if (categoria !== "Todas") {
@@ -157,6 +191,12 @@ export const escucharProductos = (
   callback: (productos: Product[]) => void,
   callbackError?: (error: Error) => void
 ) => {
+  if (IS_DEMO_MODE) {
+    return demoSuscribir(() => {
+      void demoConsultarProductos().then(callback);
+    });
+  }
+
   console.log("Iniciando escucha en tiempo real...");
 
   const cancelarSuscripcion = onSnapshot(
@@ -186,6 +226,10 @@ const TAMANO_PAGINA = 5;
 export const consultarProductosPaginados = async (
   ultimoDocumento?: QueryDocumentSnapshot<DocumentData>
 ) => {
+  if (IS_DEMO_MODE) {
+    return demoPaginarProductos(ultimoDocumento);
+  }
+
   const consulta = ultimoDocumento
     ? query(
         productosRef,
@@ -211,9 +255,7 @@ export const consultarProductosPaginados = async (
   })) as Product[];
 
   const ultimoVisible =
-    docsPagina.length > 0
-      ? docsPagina[docsPagina.length - 1]
-      : undefined;
+    docsPagina.length > 0 ? docsPagina[docsPagina.length - 1] : undefined;
 
   return {
     productos,
@@ -232,6 +274,12 @@ export const escucharProductosPaginados = (
   }) => void,
   callbackError?: (error: Error) => void
 ) => {
+  if (IS_DEMO_MODE) {
+    return demoSuscribir(() => {
+      callback(demoPaginarProductos(ultimoDocumento));
+    });
+  }
+
   const consulta = ultimoDocumento
     ? query(
         productosRef,
@@ -259,9 +307,7 @@ export const escucharProductosPaginados = (
       })) as Product[];
 
       const ultimoVisible =
-        docsPagina.length > 0
-          ? docsPagina[docsPagina.length - 1]
-          : undefined;
+        docsPagina.length > 0 ? docsPagina[docsPagina.length - 1] : undefined;
 
       callback({
         productos,
