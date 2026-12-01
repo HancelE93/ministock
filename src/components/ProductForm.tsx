@@ -1,6 +1,7 @@
 
 import { useState, type FormEvent, type ChangeEvent } from "react";
 import {
+  CATEGORIAS,
   registrarProducto,
   type Product,
 } from "../services/productService";
@@ -101,11 +102,11 @@ const ProductForm = () => {
         value={form.categoria}
         onChange={actualizar}
       >
-        <option>Tecnología</option>
-        <option>Oficina</option>
-        <option>Hogar</option>
-        <option>Accesorios</option>
-        <option>Otros</option>
+        {CATEGORIAS.map((cat) => (
+          <option key={cat} value={cat}>
+            {cat}
+          </option>
+        ))}
       </select>
 
       <div className="form-grid">

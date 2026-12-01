@@ -19,6 +19,15 @@ import {
 
 import { db } from "../firebase";
 
+// CATEGORÍAS DISPONIBLES
+export const CATEGORIAS = [
+  "Tecnología",
+  "Oficina",
+  "Hogar",
+  "Accesorios",
+  "Otros",
+] as const;
+
 // INTERFAZ DE PRODUCTOS
 export interface Product {
   id?: string;
@@ -76,21 +85,71 @@ export const eliminarProducto = async (id: string) => {
   return await deleteDoc(referencia);
 };
 
-// ACTIVIDAD 3: CONSULTAR TECNOLOGÍA CON STOCK
-export const consultarProductosTecnologia = async (): Promise<Product[]> => {
-  const consulta = query(
-    productosRef,
-    where("categoria", "==", "Tecnología"),
-    where("stock", ">", 0),
-    orderBy("stock", "asc")
-  );
+// ACTIVIDAD 3: CONSULTAR PRODUCTOS CON FILTRO (POR DEFECTO TECNOLOGÍA CON STOCK)
+export const consultarProductosPorFiltro = async (
+  categoria = "Tecnología",
+  soloConStock = true
+): Promise<Product[]> => {
+  const restricciones = [];
 
+  if (categoria !== "Todas") {
+    restricciones.push(where("categoria", "==", categoria));
+  }
+
+  if (soloConStock) {
+    restricciones.push(where("stock", ">", 0));
+  }
+
+  restricciones.push(orderBy("stock", "asc"));
+
+  const consulta = query(productosRef, ...restricciones);
   const respuesta = await getDocs(consulta);
 
   return respuesta.docs.map((documento) => ({
     ...documento.data(),
     id: documento.id,
   })) as Product[];
+};
+
+export const consultarProductosTecnologia = async (): Promise<Product[]> => {
+  return consultarProductosPorFiltro("Tecnología", true);
+};
+
+// ESCUCHAR CONSULTA EN TIEMPO REAL (onSnapshot)
+export const escucharProductosPorFiltro = (
+  categoria: string,
+  soloConStock: boolean,
+  callback: (productos: Product[]) => void,
+  callbackError?: (error: Error) => void
+) => {
+  const restricciones = [];
+
+  if (categoria !== "Todas") {
+    restricciones.push(where("categoria", "==", categoria));
+  }
+
+  if (soloConStock) {
+    restricciones.push(where("stock", ">", 0));
+  }
+
+  restricciones.push(orderBy("stock", "asc"));
+
+  const consulta = query(productosRef, ...restricciones);
+
+  return onSnapshot(
+    consulta,
+    (snapshot) => {
+      const productos = snapshot.docs.map((documento) => ({
+        ...documento.data(),
+        id: documento.id,
+      })) as Product[];
+      callback(productos);
+    },
+    (error) => {
+      console.error("Error al escuchar consulta:", error);
+      callbackError?.(error);
+    }
+  );
 };
 
 // ACTIVIDAD 4: ESCUCHAR CAMBIOS EN TIEMPO REAL
@@ -122,6 +181,8 @@ export const escucharProductos = (
 };
 
 // ACTIVIDAD 5: CONSULTAR PRODUCTOS PAGINADOS
+const TAMANO_PAGINA = 5;
+
 export const consultarProductosPaginados = async (
   ultimoDocumento?: QueryDocumentSnapshot<DocumentData>
 ) => {
@@ -130,28 +191,87 @@ export const consultarProductosPaginados = async (
         productosRef,
         orderBy("nombre", "asc"),
         startAfter(ultimoDocumento),
-        limit(5)
+        limit(TAMANO_PAGINA + 1)
       )
     : query(
         productosRef,
         orderBy("nombre", "asc"),
-        limit(5)
+        limit(TAMANO_PAGINA + 1)
       );
 
   const respuesta = await getDocs(consulta);
+  const hayMas = respuesta.docs.length > TAMANO_PAGINA;
+  const docsPagina = hayMas
+    ? respuesta.docs.slice(0, TAMANO_PAGINA)
+    : respuesta.docs;
 
-  const productos = respuesta.docs.map((documento) => ({
+  const productos = docsPagina.map((documento) => ({
     ...documento.data(),
     id: documento.id,
   })) as Product[];
 
   const ultimoVisible =
-    respuesta.docs.length > 0
-      ? respuesta.docs[respuesta.docs.length - 1]
+    docsPagina.length > 0
+      ? docsPagina[docsPagina.length - 1]
       : undefined;
 
   return {
     productos,
     ultimoVisible,
+    hayMas,
   };
+};
+
+// ESCUCHAR PRODUCTOS PAGINADOS EN TIEMPO REAL (onSnapshot)
+export const escucharProductosPaginados = (
+  ultimoDocumento: QueryDocumentSnapshot<DocumentData> | undefined,
+  callback: (resultado: {
+    productos: Product[];
+    ultimoVisible: QueryDocumentSnapshot<DocumentData> | undefined;
+    hayMas: boolean;
+  }) => void,
+  callbackError?: (error: Error) => void
+) => {
+  const consulta = ultimoDocumento
+    ? query(
+        productosRef,
+        orderBy("nombre", "asc"),
+        startAfter(ultimoDocumento),
+        limit(TAMANO_PAGINA + 1)
+      )
+    : query(
+        productosRef,
+        orderBy("nombre", "asc"),
+        limit(TAMANO_PAGINA + 1)
+      );
+
+  return onSnapshot(
+    consulta,
+    (respuesta) => {
+      const hayMas = respuesta.docs.length > TAMANO_PAGINA;
+      const docsPagina = hayMas
+        ? respuesta.docs.slice(0, TAMANO_PAGINA)
+        : respuesta.docs;
+
+      const productos = docsPagina.map((documento) => ({
+        ...documento.data(),
+        id: documento.id,
+      })) as Product[];
+
+      const ultimoVisible =
+        docsPagina.length > 0
+          ? docsPagina[docsPagina.length - 1]
+          : undefined;
+
+      callback({
+        productos,
+        ultimoVisible,
+        hayMas,
+      });
+    },
+    (error) => {
+      console.error("Error al escuchar paginación:", error);
+      callbackError?.(error);
+    }
+  );
 };

@@ -1,55 +1,110 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  consultarProductosTecnologia,
+  CATEGORIAS,
+  escucharProductosPorFiltro,
   type Product,
 } from "../services/productService";
 
+interface FiltroActivo {
+  categoria: string;
+  soloConStock: boolean;
+}
+
 function ConsultarProductos() {
+  const [categoria, setCategoria] = useState<string>("Tecnología");
+  const [soloConStock, setSoloConStock] = useState(true);
+  const [filtroActivo, setFiltroActivo] = useState<FiltroActivo | null>(null);
   const [productos, setProductos] = useState<Product[]>([]);
   const [consultado, setConsultado] = useState(false);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
 
-  const buscarProductos = async () => {
+  useEffect(() => {
+    if (!filtroActivo) return;
+
+    const cancelar = escucharProductosPorFiltro(
+      filtroActivo.categoria,
+      filtroActivo.soloConStock,
+      (resultado) => {
+        setProductos(resultado);
+        setConsultado(true);
+        setCargando(false);
+      },
+      () => {
+        setError(
+          "No se pudo realizar la consulta. Revisa el índice de Firestore."
+        );
+        setCargando(false);
+      }
+    );
+
+    return () => cancelar();
+  }, [filtroActivo]);
+
+  const buscarProductos = () => {
     setCargando(true);
     setError("");
-
-    try {
-      const resultado = await consultarProductosTecnologia();
-      setProductos(resultado);
-      setConsultado(true);
-    } catch (error) {
-      console.error("Error en la consulta:", error);
-      setError(
-        "No se pudo realizar la consulta. Revisa el índice de Firestore."
-      );
-    } finally {
-      setCargando(false);
-    }
+    setFiltroActivo({ categoria, soloConStock });
   };
 
   return (
     <section className="product-list">
       <h2>Consultar productos</h2>
 
-      <p>
-        Productos de Tecnología con stock mayor que cero,
-        ordenados por stock de menor a mayor.
+      <p className="list-subtitle">
+        Filtra productos por categoría y disponibilidad en Firestore en tiempo
+        real, ordenados por stock de menor a mayor.
       </p>
 
-      <button onClick={buscarProductos} disabled={cargando}>
-        {cargando ? "Consultando..." : "Consultar productos"}
-      </button>
+      <div className="query-controls">
+        <label className="query-field">
+          Categoría
+          <select
+            value={categoria}
+            onChange={(e) => setCategoria(e.target.value)}
+          >
+            <option value="Todas">Todas</option>
+            {CATEGORIAS.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+        </label>
 
-      {error && <p>{error}</p>}
+        <label className="query-checkbox">
+          <input
+            type="checkbox"
+            checked={soloConStock}
+            onChange={(e) => setSoloConStock(e.target.checked)}
+          />
+          Solo con stock mayor que cero
+        </label>
+
+        <button
+          type="button"
+          className="btn-primary"
+          onClick={buscarProductos}
+          disabled={cargando}
+        >
+          {cargando ? "Consultando..." : "Consultar productos"}
+        </button>
+      </div>
+
+      {error && (
+        <div className="feedback-banner error">
+          <span>{error}</span>
+        </div>
+      )}
 
       {consultado && (
         <>
           <h3>Resultados encontrados: {productos.length}</h3>
 
           {productos.length === 0 ? (
-            <p>No hay productos que cumplan los criterios.</p>
+            <p className="empty-state">
+              No hay productos que cumplan los criterios.
+            </p>
           ) : (
             <div className="table-container">
               <table>

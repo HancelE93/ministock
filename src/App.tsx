@@ -1,9 +1,10 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ProductForm from "./components/ProductForm";
 import ProductList from "./components/ProductList";
 import ConsultarProductos from "./components/ConsultarProductos";
 import ProductPagination from "./components/ProductPagination";
+import { escucharProductos, type Product } from "./services/productService";
 import "./App.css";
 
 type Seccion =
@@ -15,6 +16,35 @@ type Seccion =
 
 function App() {
   const [seccion, setSeccion] = useState<Seccion>("inicio");
+  const [productos, setProductos] = useState<Product[]>([]);
+  const [cargandoResumen, setCargandoResumen] = useState(true);
+
+  useEffect(() => {
+    const cancelar = escucharProductos(
+      (lista) => {
+        setProductos(lista);
+        setCargandoResumen(false);
+      },
+      () => {
+        setCargandoResumen(false);
+      }
+    );
+
+    return () => cancelar();
+  }, []);
+
+  const totalProductos = productos.length;
+  const totalUnidades = productos.reduce(
+    (acum, p) => acum + Number(p.stock || 0),
+    0
+  );
+  const valorInventario = productos.reduce(
+    (acum, p) => acum + Number(p.precio || 0) * Number(p.stock || 0),
+    0
+  );
+  const productosStockBajo = productos.filter(
+    (p) => Number(p.stock || 0) <= 5
+  );
 
   const menu = [
     { id: "inicio", icono: "⌂", nombre: "Dashboard" },
@@ -95,6 +125,62 @@ function App() {
               <button onClick={() => setSeccion("inventario")}>
                 Ver inventario →
               </button>
+
+              <div className="kpi-grid">
+                <div className="kpi-card">
+                  <span>PRODUCTOS</span>
+                  <strong>{cargandoResumen ? "..." : totalProductos}</strong>
+                  <small>Registrados en catálogo</small>
+                </div>
+
+                <div className="kpi-card">
+                  <span>UNIDADES EN STOCK</span>
+                  <strong>{cargandoResumen ? "..." : totalUnidades}</strong>
+                  <small>Existencias totales</small>
+                </div>
+
+                <div className="kpi-card">
+                  <span>VALOR DEL INVENTARIO</span>
+                  <strong>
+                    {cargandoResumen
+                      ? "..."
+                      : `$${valorInventario.toFixed(2)}`}
+                  </strong>
+                  <small>Capital acumulado</small>
+                </div>
+
+                <div
+                  className={`kpi-card ${
+                    productosStockBajo.length > 0 ? "kpi-warning" : ""
+                  }`}
+                >
+                  <span>STOCK BAJO (≤ 5)</span>
+                  <strong>
+                    {cargandoResumen ? "..." : productosStockBajo.length}
+                  </strong>
+                  <small>Requieren reposición</small>
+                </div>
+              </div>
+
+              {!cargandoResumen && productosStockBajo.length > 0 && (
+                <div className="low-stock-alert">
+                  <div>
+                    <strong>Alerta de inventario bajo:</strong>{" "}
+                    {productosStockBajo
+                      .slice(0, 4)
+                      .map((p) => `${p.nombre} (${p.stock})`)
+                      .join(", ")}
+                    {productosStockBajo.length > 4 &&
+                      ` y ${productosStockBajo.length - 4} más`}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSeccion("inventario")}
+                  >
+                    Revisar →
+                  </button>
+                </div>
+              )}
 
               <div className="welcome-grid">
                 <button onClick={() => setSeccion("registro")}>

@@ -1,7 +1,6 @@
-
 import { useEffect, useState } from "react";
 import {
-  consultarProductosPaginados,
+  escucharProductosPaginados,
   type Product,
 } from "../services/productService";
 import type {
@@ -18,76 +17,48 @@ function ProductPagination() {
   >([undefined]);
 
   const [paginaActual, setPaginaActual] = useState(0);
+  const [hayMas, setHayMas] = useState(false);
   const [cargando, setCargando] = useState(true);
 
-  // CARGAR PRIMERA PÁGINA
-  useEffect(() => {
-    const cargarProductos = async () => {
-      try {
-        const resultado = await consultarProductosPaginados();
+  const cursorActual = cursores[paginaActual];
 
+  // Escuchar página actual en tiempo real con onSnapshot
+  useEffect(() => {
+    const cancelar = escucharProductosPaginados(
+      cursorActual,
+      (resultado) => {
         setProductos(resultado.productos);
         setUltimoVisible(resultado.ultimoVisible);
-      } catch (error) {
-        console.error("Error al cargar productos:", error);
-      } finally {
+        setHayMas(resultado.hayMas);
+        setCargando(false);
+      },
+      () => {
         setCargando(false);
       }
-    };
+    );
 
-    cargarProductos();
-  }, []);
+    return () => cancelar();
+  }, [cursorActual]);
 
   // SIGUIENTE PÁGINA
-  const siguientePagina = async () => {
-    if (!ultimoVisible) return;
+  const siguientePagina = () => {
+    if (!ultimoVisible || !hayMas) return;
 
     setCargando(true);
-
-    try {
-      const resultado = await consultarProductosPaginados(
-        ultimoVisible
-      );
-
-      if (resultado.productos.length > 0) {
-        setProductos(resultado.productos);
-        setUltimoVisible(resultado.ultimoVisible);
-
-        setCursores((actuales) => [
-          ...actuales.slice(0, paginaActual + 1),
-          ultimoVisible,
-        ]);
-
-        setPaginaActual(paginaActual + 1);
-      }
-    } catch (error) {
-      console.error("Error al avanzar de página:", error);
-    } finally {
-      setCargando(false);
-    }
+    setCursores((actuales) => [
+      ...actuales.slice(0, paginaActual + 1),
+      ultimoVisible,
+    ]);
+    setPaginaActual(paginaActual + 1);
   };
 
   // PÁGINA ANTERIOR
-  const paginaAnterior = async () => {
+  const paginaAnterior = () => {
     if (paginaActual === 0) return;
 
-    const paginaPrev = paginaActual - 1;
-    const cursor = cursores[paginaPrev];
-
     setCargando(true);
-
-    try {
-      const resultado = await consultarProductosPaginados(cursor);
-
-      setProductos(resultado.productos);
-      setUltimoVisible(resultado.ultimoVisible);
-      setCursores((actuales) => actuales.slice(0, paginaActual));
-      setPaginaActual(paginaPrev);
-    } catch (error) {
-      console.error("Error al regresar de página:", error);
-    } finally {
-      setCargando(false);
-    }
+    setCursores((actuales) => actuales.slice(0, paginaActual));
+    setPaginaActual(paginaActual - 1);
   };
 
   if (cargando && productos.length === 0) {
@@ -98,12 +69,12 @@ function ProductPagination() {
     <section className="product-list">
       <h2>Productos paginados</h2>
 
-      <p>
+      <p className="list-subtitle">
         Página {paginaActual + 1} - Mostrando {productos.length} productos
       </p>
 
       {productos.length === 0 ? (
-        <p>No hay productos para mostrar.</p>
+        <p className="empty-state">No hay productos para mostrar.</p>
       ) : (
         <div className="table-container">
           <table>
@@ -121,7 +92,7 @@ function ProductPagination() {
                 <tr key={producto.id}>
                   <td>{producto.nombre}</td>
                   <td>{producto.categoria}</td>
-                  <td>${producto.precio.toFixed(2)}</td>
+                  <td>${Number(producto.precio || 0).toFixed(2)}</td>
                   <td>{producto.stock}</td>
                 </tr>
               ))}
@@ -140,7 +111,7 @@ function ProductPagination() {
 
         <button
           onClick={siguientePagina}
-          disabled={productos.length < 5 || cargando}
+          disabled={!hayMas || cargando}
         >
           Siguiente
         </button>
